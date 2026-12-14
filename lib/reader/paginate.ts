@@ -1,5 +1,5 @@
 import type { ExportBlock } from "@/lib/export/document-model"
-import { blockToHtml, countWords, splitParagraphAtWord } from "./blocks-html"
+import { blockToHtml, countWords, splitParagraphAtWord, type ReaderBlockFormat } from "./blocks-html"
 
 /**
  * Splits a chapter's blocks into pages that actually fit a given page box,
@@ -15,6 +15,14 @@ import { blockToHtml, countWords, splitParagraphAtWord } from "./blocks-html"
  * read-view.tsx, which builds one off-screen and reuses it across calls.
  */
 export type PaginateOptions = {
+  /** Use the same formatting as the visible reader pages. Defaults to the book reader. */
+  format?: ReaderBlockFormat
+  /**
+   * Height available on the *first* page when something else (a chapter
+   * opener: number label + title) already takes up room at its top.
+   * Defaults to the full page height.
+   */
+  firstPageHeightPx?: number
   /**
    * Keep each paragraph whole rather than letting it flow across a page
    * break — right for poetry, where a paragraph is a stanza and splitting
@@ -31,7 +39,7 @@ const MIN_WORDS_AT_BREAK = 4
 
 export function paginateBlocks(
   blocks: ExportBlock[],
-  measureEl: HTMLElement,
+  measureEl: Pick<HTMLElement, "innerHTML" | "scrollHeight">,
   pageHeightPx: number,
   options: PaginateOptions = {}
 ): ExportBlock[][] {
@@ -40,6 +48,12 @@ export function paginateBlocks(
   const pages: ExportBlock[][] = []
   let currentPage: ExportBlock[] = []
   let currentHtml = ""
+  // The first page may have less room (chapter opener). Every check below
+  // asks limit() instead of using pageHeightPx directly.
+  const limit = () =>
+    pages.length === 0 && options.firstPageHeightPx !== undefined
+      ? options.firstPageHeightPx
+      : pageHeightPx
 
   // A mutable work queue rather than a for-of, since a too-tall block gets
   // split and its remainder pushed back on to be reprocessed as the start
@@ -67,8 +81,8 @@ export function paginateBlocks(
     while (lo <= hi) {
       const mid = Math.floor((lo + hi) / 2)
       const { fit } = splitParagraphAtWord(block, mid)
-      const html = currentHtml + blockToHtml(fit)
-      if (measure(html) <= pageHeightPx) {
+      const html = currentHtml + blockToHtml(fit, options.format)
+      if (measure(html) <= limit()) {
         best = mid
         lo = mid + 1
       } else {
@@ -93,9 +107,9 @@ export function paginateBlocks(
     }
 
     const block = queue[0]
-    const candidateHtml = currentHtml + blockToHtml(block)
+    const candidateHtml = currentHtml + blockToHtml(block, options.format)
 
-    if (measure(candidateHtml) <= pageHeightPx) {
+    if (measure(candidateHtml) <= limit()) {
       currentPage.push(block)
       currentHtml = candidateHtml
       queue.shift()
@@ -131,7 +145,7 @@ export function paginateBlocks(
       if (words > 0) {
         const { fit, rest } = splitParagraphAtWord(block, words)
         currentPage.push(fit)
-        currentHtml = currentHtml + blockToHtml(fit)
+        currentHtml = currentHtml + blockToHtml(fit, options.format)
         queue.shift()
         if (rest) queue.unshift(rest)
         finalizePage()

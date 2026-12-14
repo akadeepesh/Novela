@@ -9,8 +9,8 @@ import { getBackgroundPreset, LINE_WIDTH_PX, type ManuscriptSettings } from "@/l
 import { useImageUrl } from "@/lib/store/use-image-url"
 import type { ExportBlock } from "@/lib/export/document-model"
 import type { ProjectType } from "@/lib/project-config"
-import { blocksToHtml } from "./blocks-html"
-import { paginateBlocks } from "./paginate"
+import { blocksToHtml } from "@/lib/reader/blocks-html"
+import { paginateBlocks } from "@/lib/reader/paginate"
 
 // react-pageflip reaches for `window` at module scope, so it can only ever
 // run in the browser — loaded dynamically with SSR off rather than as a
@@ -157,7 +157,10 @@ export function ReadView({
     // applied before measuring, and so state is set from a callback rather
     // than synchronously inside the effect.
     const frame = requestAnimationFrame(() => {
-      setPages(paginateBlocks(blocks, measureEl, contentHeight, { keepBlocksTogether: isPoetry }))
+      setPages(paginateBlocks(blocks, measureEl, contentHeight, {
+        format: "chapter",
+        keepBlocksTogether: isPoetry,
+      }))
       setPageIndex(0)
     })
     return () => cancelAnimationFrame(frame)
@@ -294,7 +297,7 @@ export function ReadView({
                       <div
                         className="ProseMirror"
                         style={{ minHeight: 0 }}
-                        dangerouslySetInnerHTML={{ __html: blocksToHtml(pageBlocks) }}
+                        dangerouslySetInnerHTML={{ __html: blocksToHtml(pageBlocks, "chapter") }}
                       />
                     </div>
 
