@@ -15,8 +15,8 @@ import { useImageUrl } from "@/lib/store/use-image-url"
 import { getTrimSize } from "@/lib/export-config"
 import type { ExportBlock, ExportDocument } from "@/lib/export/document-model"
 import type { ProjectType } from "@/lib/project-config"
-import { blocksToHtml, escapeHtml } from "./blocks-html"
-import { paginateBlocks } from "./paginate"
+import { blocksToHtml, escapeHtml } from "@/lib/reader/blocks-html"
+import { paginateBlocks } from "@/lib/reader/paginate"
 
 // react-pageflip reaches for `window` at import time, so it only ever
 // loads in the browser.
