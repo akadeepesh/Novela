@@ -7,8 +7,7 @@
 export type DiffPart = { type: "equal" | "insert" | "delete"; text: string };
 
 function tokenize(text: string): string[] {
-  // Split on whitespace but keep it attached to the following token, so
-  // re-joining tokens reproduces the original spacing exactly.
+  // Keep all whitespace so rejoining tokens reproduces the original text.
   return text.match(/\S+\s*|\s+/g) ?? [];
 }
 
@@ -18,8 +17,8 @@ export function diffWords(oldText: string, newText: string): DiffPart[] {
 
   // Word-level LCS is O(n·m) in both time and memory. For long chapters
   // that table gets huge (a 5,000-word chapter is a 25M-cell table), so
-  // above a safety threshold we diff by paragraph instead — coarser, but
-  // stays fast and bounded regardless of chapter length.
+  // above a safety threshold the coarser paragraph diff uses fewer tokens
+  // for typical chapters.
   if (a.length * b.length > 2_000_000) {
     return diffParagraphs(oldText, newText);
   }
@@ -28,12 +27,10 @@ export function diffWords(oldText: string, newText: string): DiffPart[] {
 }
 
 function diffParagraphs(oldText: string, newText: string): DiffPart[] {
-  const a = oldText.split(/\n+/);
-  const b = newText.split(/\n+/);
-  return diffTokens(
-    a.map((p) => p + "\n"),
-    b.map((p) => p + "\n")
-  );
+  // Keep separators as separate tokens so a blank-line edit leaves the
+  // paragraphs on either side intact.
+  const paragraphs = /[^\n]+|\n+/g;
+  return diffTokens(oldText.match(paragraphs) ?? [], newText.match(paragraphs) ?? []);
 }
 
 function diffTokens(a: string[], b: string[]): DiffPart[] {
